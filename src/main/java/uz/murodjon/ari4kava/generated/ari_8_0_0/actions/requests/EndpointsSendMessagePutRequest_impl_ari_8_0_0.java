@@ -1,0 +1,90 @@
+package uz.murodjon.ari4kava.generated.ari_8_0_0.actions.requests;
+
+// ----------------------------------------------------
+//      THIS CLASS WAS GENERATED AUTOMATICALLY
+//               PLEASE DO NOT EDIT
+//    Generated on: Thu Jan 22 12:46:26 SAST 2026
+// ----------------------------------------------------
+
+import java.util.Date;
+import java.util.List;
+import java.util.Map;
+import java.util.HashMap;
+import java.util.ArrayList;
+import java.net.URLEncoder;
+import com.fasterxml.jackson.core.type.TypeReference;
+import uz.murodjon.ari4kava.ARI;
+import uz.murodjon.ari4kava.tools.*;
+import uz.murodjon.ari4kava.generated.*;
+import uz.murodjon.ari4kava.generated.actions.*;
+import uz.murodjon.ari4kava.generated.actions.requests.*;
+import uz.murodjon.ari4kava.generated.models.Module;
+import uz.murodjon.ari4kava.generated.models.*;
+import uz.murodjon.ari4kava.generated.ari_8_0_0.actions.*;
+import uz.murodjon.ari4kava.generated.ari_8_0_0.actions.requests.*;
+import uz.murodjon.ari4kava.generated.ari_8_0_0.models.*;
+
+public class EndpointsSendMessagePutRequest_impl_ari_8_0_0 extends BaseAriAction
+    implements EndpointsSendMessagePutRequest {
+  private String to;
+  private String from;
+  private String body;
+  private Map<String, String> variables;
+
+  public EndpointsSendMessagePutRequest_impl_ari_8_0_0(String to, String from) {
+    this.to = to;
+    this.from = from;
+  }
+
+  public EndpointsSendMessagePutRequest setTo(String to) {
+    this.to = to;
+    return this;
+  }
+
+  public EndpointsSendMessagePutRequest setFrom(String from) {
+    this.from = from;
+    return this;
+  }
+
+  public EndpointsSendMessagePutRequest setBody(String body) {
+    this.body = body;
+    return this;
+  }
+
+  public EndpointsSendMessagePutRequest setVariables(Map<String, String> variables) {
+    this.variables = variables;
+    return this;
+  }
+
+  public EndpointsSendMessagePutRequest addVariables(String key, String value) {
+    if (this.variables == null) {
+      this.variables = new HashMap<>();
+    }
+    this.variables.put(key, value);
+    return this;
+  }
+
+  private AriRequest build() {
+    AriRequest ariRequest = new AriRequest("/endpoints/sendMessage", "PUT");
+    ariRequest.addParamQuery(HttpParam.build("to", to));
+    ariRequest.addParamQuery(HttpParam.build("from", from));
+    ariRequest.addParamQuery(HttpParam.build("body", body));
+    ariRequest.setBodyField("variables", variables);
+    ariRequest.addErrorResponse(
+        HttpResponse.build(400, "Invalid parameters for sending a message."));
+    ariRequest.addErrorResponse(HttpResponse.build(404, "Endpoint not found"));
+    return ariRequest;
+  }
+
+  public void execute() throws RestException {
+    httpActionSync(build());
+  }
+
+  public void execute(AriCallback<Void> callback) {
+    httpActionAsync(build(), callback);
+  }
+
+  /* No missing signatures from interface */
+
+}
+
