@@ -3,13 +3,9 @@ package uz.murodjon.ari4kava.tools;
 import uz.murodjon.ari4kava.generated.models.Message;
 import uz.murodjon.ari4kava.tools.WsClient.WsClientConnection;
 
-import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.DeserializationContext;
-import com.fasterxml.jackson.databind.JsonDeserializer;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.deser.DeserializationProblemHandler;
-import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -74,8 +70,10 @@ public class BaseAriAction {
         }
     }
 
-    // Shared ObjectMapper
-    private static final ObjectMapper mapper = new ObjectMapper();
+    // Shared ObjectMapper. Asterisk adds event and model fields between releases (ChannelDestroyed.tech_cause), so
+    // unknown properties are skipped silently instead of failing, or warning on, every event that carries one.
+    private static final ObjectMapper mapper = new ObjectMapper()
+            .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
 
     private String forcedResponse = null;
     private HttpClient httpClient;
@@ -316,18 +314,6 @@ public class BaseAriAction {
 
     public synchronized String getForcedResponse() {
         return this.forcedResponse;
-    }
-
-    public static void setObjectMapperLessStrict() {
-        mapper.addHandler(new DeserializationProblemHandler() {
-            @Override
-            public boolean handleUnknownProperty(DeserializationContext ctxt, JsonParser p, JsonDeserializer<?> deserializer, Object beanOrClass, String propertyName) throws IOException {
-                Collection<Object> propIds = (deserializer == null) ? null : deserializer.getKnownPropertyNames();
-                UnrecognizedPropertyException e = UnrecognizedPropertyException.from(p, beanOrClass, propertyName, propIds);
-                logger.warn(e.toString());
-                return e.toString().length() > 0;
-            }
-        });
     }
 }
 
