@@ -1,13 +1,13 @@
 name: publish
 
-# Pushing a tag like v0.1.0 publishes uz.murodjon:ari4java:0.1.0 to GitHub Packages.
+# Pushing a tag like v0.1.0 uploads io.github.moonknight000:ari4java:0.1.0 to the Maven Central Portal.
+# The upload waits in the portal (central.sonatype.com/publishing/deployments) until it is released by hand.
 on:
   push:
     tags: ['v*']
 
 permissions:
   contents: read
-  packages: write
 
 jobs:
   publish:
@@ -19,8 +19,10 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
-      - name: Publish
-        run: ./gradlew publish -Pari4javaVersion="${GITHUB_REF_NAME#v}"
+      - name: Publish to Maven Central
+        run: ./gradlew publishToMavenCentral -Pari4javaVersion="${GITHUB_REF_NAME#v}"
         env:
-          GITHUB_ACTOR: ${{ github.actor }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_KEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_KEY_PASSWORD }}
