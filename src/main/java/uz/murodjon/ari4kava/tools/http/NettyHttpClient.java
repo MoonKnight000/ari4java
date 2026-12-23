@@ -81,8 +81,9 @@ public class NettyHttpClient implements HttpClient, WsClient {
     protected ChannelFutureListener wsFuture;
     private static SslContext sslContext;
 
-    private int pongFailureCount = 0;
-    private long lastPong = 0;
+    private static final int PONG_TIMEOUT_SEC = 10;
+    private ScheduledFuture<?> wsPongCheck = null;
+    private volatile long lastPong = 0;
     private static boolean autoReconnect = true;
     protected int pingPeriod = 5;
     protected TimeUnit pingTimeUnit = TimeUnit.MINUTES;
@@ -204,6 +205,7 @@ public class NettyHttpClient implements HttpClient, WsClient {
                 wsPingTimer.cancel(true);
                 wsPingTimer = null;
             }
+            cancelPongCheck();
             if (wsConnectionTimeout != null) {
                 logger.debug("cancel wsConnectionTimeout...");
                 wsConnectionTimeout.cancel(true);
@@ -524,41 +526,32 @@ public class NettyHttpClient implements HttpClient, WsClient {
 
     private void startPing() {
         if (wsPingTimer == null) {
-            pongFailureCount = 0;
             wsPingTimer = group.scheduleAtFixedRate(() -> {
                 if (isWsConnected() && (System.currentTimeMillis() - wsCallback.getLastResponseTime()) > 15000) {
+                    long pingSentAt = System.currentTimeMillis();
                     WebSocketFrame frame = new PingWebSocketFrame(Unpooled.wrappedBuffer("ari4j".getBytes(ARIEncoder.ENCODING)));
-                    logger.debug("Send Ping at {}", System.currentTimeMillis());
+                    logger.debug("Send Ping at {}", pingSentAt);
                     wsChannelFuture.channel().writeAndFlush(frame);
-                    boolean noPong = true;
-                    for (int i = 0; i < 10; i++) {
-                        if (wsHandler != null && wsHandler.isShuttingDown()) {
-                            break;
-                        }
-                        try {
-                            Thread.sleep(1000);
-                        } catch (InterruptedException e) {//NOSONAR
-                            // probably from the reconnect, so stop running...
-                            return;
-                        }
-                        if ((System.currentTimeMillis() - lastPong) < 10000) {
-                            logger.debug("Pong at {}", lastPong);
-                            pongFailureCount = 0;
-                            noPong = false;
-                            break;
-                        } else {
-                            logger.warn("No Pong at {}", System.currentTimeMillis());
-                        }
-                    }
-                    if (noPong && wsHandler != null && !wsHandler.isShuttingDown()) {
-                        pongFailureCount++;
-                        if (pongFailureCount >= 1) {
-                            logger.warn("No Ping response from server, reconnect...");
-                            reconnectWs(new RestException("No Ping response from server"));
-                        }
-                    }
+                    // Never wait for the pong here: this thread may be the one that has to read it.
+                    wsPongCheck = group.schedule(() -> checkPong(pingSentAt), PONG_TIMEOUT_SEC, TimeUnit.SECONDS);
                 }
             }, 1, pingPeriod, pingTimeUnit);
+        }
+    }
+
+    private void checkPong(long pingSentAt) {
+        if (lastPong >= pingSentAt) {
+            logger.debug("Pong at {}", lastPong);
+        } else if (wsHandler != null && !wsHandler.isShuttingDown()) {
+            logger.warn("No Ping response from server, reconnect...");
+            reconnectWs(new RestException("No Ping response from server"));
+        }
+    }
+
+    private void cancelPongCheck() {
+        if (wsPongCheck != null) {
+            wsPongCheck.cancel(false);
+            wsPongCheck = null;
         }
     }
 
@@ -612,6 +605,7 @@ public class NettyHttpClient implements HttpClient, WsClient {
             wsPingTimer.cancel(true);
             wsPingTimer = null;
         }
+        cancelPongCheck();
 
         if (!autoReconnect || (maxReconnectCount > -1 && reconnectCount.get() >= maxReconnectCount)) {
             logger.warn("Cannot connect: {} - executing failure callback", cause.getMessage());
